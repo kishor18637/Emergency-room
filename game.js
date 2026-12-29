@@ -1,0 +1,559 @@
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const uiTime = document.getElementById("ui-time");
+  const uiRep = document.getElementById("ui-rep");
+  const uiDischarged = document.getElementById("ui-discharged");
+  const uiDeaths = document.getElementById("ui-deaths");
+  const uiWalkouts = document.getElementById("ui-walkouts");
+  const uiScore = document.getElementById("ui-score");
+  const inspectorBody = document.getElementById("inspector-body");
+  const btnPause = document.getElementById("btn-pause");
+  const btnSpeed = document.getElementById("btn-speed");
+  const overlay = document.getElementById("overlay");
+  const ovTitle = document.getElementById("ov-title");
+  const ovDesc = document.getElementById("ov-desc");
+  const ovStats = document.getElementById("ov-stats");
+  const btnStart = document.getElementById("btn-start");
+
+  const LEVEL_META = {
+    1: { name: "Resuscitation", color: "#ef4444", decay: 4.8, patienceDecay: 0 },
+    2: { name: "Emergent", color: "#f97316", decay: 3.1, patienceDecay: 0 },
+    3: { name: "Urgent", color: "#eab308", decay: 1.7, patienceDecay: 1.3 },
+    4: { name: "Less Urgent", color: "#22c55e", decay: 0.7, patienceDecay: 1.8 },
+    5: { name: "Non-Urgent", color: "#3b82f6", decay: 0.25, patienceDecay: 2.3 },
+  };
+
+  const CASES = [
+    { label: "Cardiac Arrest", level: 1, plan: ["trauma", "bed", "discharge"], source: "ambulance" },
+    { label: "Severe Trauma", level: 1, plan: ["trauma", "xray", "bed", "discharge"], source: "ambulance" },
+    { label: "Chest Pain", level: 2, plan: ["triage", "xray", "bed", "discharge"], source: "ambulance" },
+    { label: "Stroke Symptoms", level: 2, plan: ["triage", "xray", "bed", "discharge"], source: "walk_in" },
+    { label: "Arm Fracture", level: 3, plan: ["triage", "xray", "bed", "discharge"], source: "walk_in" },
+    { label: "High Fever", level: 3, plan: ["triage", "bed", "discharge"], source: "walk_in" },
+    { label: "Minor Laceration", level: 4, plan: ["triage", "bed", "discharge"], source: "walk_in" },
+    { label: "Ankle Sprain", level: 4, plan: ["triage", "xray", "discharge"], source: "walk_in" },
+    { label: "Mild Cold", level: 5, plan: ["triage", "discharge"], source: "walk_in" },
+    { label: "Rx Refill", level: 5, plan: ["triage", "discharge"], source: "walk_in" },
+  ];
+
+  const NAMES = [
+    "A. Patel", "M. Rivera", "J. Chen", "S. Kim", "D. Brooks",
+    "L. Novak", "R. Nair", "K. Okafor", "T. Sato", "E. Garcia",
+    "N. Carter", "P. Rossi", "H. Park", "C. Silva", "B. Hall"
+  ];
+
+  const STEP_LABELS = {
+    triage: "Triage",
+    xray: "X-Ray",
+    bed: "Treatment Bay",
+    trauma: "Trauma Bay",
+    discharge: "Discharge",
+  };
+
+  const STEP_DURATION = {
+    triage: 4.0,
+    xray: 5.5,
+    bed: 7.0,
+    trauma: 8.0,
+    discharge: 2.5,
+  };
+
+  // Floor plan stations
+  const STATIONS = [
+    { id: "waiting", type: "waiting", label: "WAITING ROOM", x: 24, y: 24, w: 230, h: 350, capacity: 8, bg: "#e2e8f0" },
+    { id: "ambulance", type: "ambulance", label: "AMBULANCE BAY", x: 24, y: 400, w: 230, h: 196, capacity: 3, bg: "#fee2e2" },
+    { id: "triage1", type: "triage", label: "TRIAGE DESK", x: 290, y: 24, w: 190, h: 130, capacity: 1, bg: "#dbeafe" },
+    { id: "xray1", type: "xray", label: "X-RAY / SCANNER", x: 290, y: 184, w: 190, h: 150, capacity: 1, bg: "#ede9fe" },
+    { id: "trauma1", type: "trauma", label: "TRAUMA / RESUS", x: 290, y: 364, w: 190, h: 232, capacity: 1, bg: "#fecaca" },
+    { id: "bed1", type: "bed", label: "TREATMENT BAY 1", x: 520, y: 24, w: 260, h: 170, capacity: 1, bg: "#dcfce7" },
+    { id: "bed2", type: "bed", label: "TREATMENT BAY 2", x: 520, y: 224, w: 260, h: 170, capacity: 1, bg: "#dcfce7" },
+    { id: "bed3", type: "bed", label: "TREATMENT BAY 3", x: 520, y: 424, w: 260, h: 172, capacity: 1, bg: "#dcfce7" },
+    { id: "discharge1", type: "discharge", label: "DISCHARGE DESK", x: 820, y: 210, w: 316, h: 200, capacity: 2, bg: "#fef9c3" },
+  ];
+
+  const SHIFT_SECONDS = 180;
+  const MAX_DEATHS = 3;
+
+  let state = null;
+  let lastTs = 0;
+
+  function resetGame() {
+    state = {
+      running: true,
+      paused: false,
+      speed: 1,
+      timeLeft: SHIFT_SECONDS,
+      reputation: 100,
+      discharged: 0,
+      deaths: 0,
+      walkouts: 0,
+      score: 0,
+      spawnTimer: 1.5,
+      nextId: 1,
+      selectedId: null,
+      patients: [],
+      toasts: [],
+    };
+    overlay.classList.add("hidden");
+    btnPause.textContent = "⏸ Pause";
+    btnSpeed.textContent = "1× Speed";
+    spawnPatient("walk_in");
+    spawnPatient("walk_in");
+    updateHUD();
+  }
+
+  function addToast(text, x, y, color = "#0f172a") {
+    state.toasts.push({ text, x, y, color, life: 1.8 });
+  }
+
+  function spawnPatient(forcedSource) {
+    const waiting = state.patients.filter(p => p.stationId === "waiting");
+    const amb = state.patients.filter(p => p.stationId === "ambulance");
+
+    let template;
+    if (forcedSource === "ambulance") {
+      const crit = CASES.filter(c => c.level <= 2);
+      template = crit[Math.floor(Math.random() * crit.length)];
+    } else if (forcedSource === "walk_in") {
+      const walk = CASES.filter(c => c.level >= 2);
+      template = walk[Math.floor(Math.random() * walk.length)];
+    } else {
+      template = CASES[Math.floor(Math.random() * CASES.length)];
+    }
+
+    const isAmb = template.source === "ambulance" && template.level === 1;
+    const stationId = isAmb ? "ambulance" : "waiting";
+    if (stationId === "waiting" && waiting.length >= 8) return;
+    if (stationId === "ambulance" && amb.length >= 3) return;
+
+    const p = {
+      id: state.nextId++,
+      name: NAMES[Math.floor(Math.random() * NAMES.length)],
+      condition: template.label,
+      level: template.level,
+      triaged: isAmb, // Ambulance arrivals are pre-tagged critical
+      plan: [...template.plan],
+      stepIndex: 0,
+      stepProgress: 0,
+      stability: 100,
+      patience: 100,
+      codeBlue: false,
+      codeBlueTimer: 12,
+      stationId,
+      x: 100,
+      y: 100,
+    };
+    state.patients.push(p);
+    layoutPatients();
+
+    const st = getStation(stationId);
+    addToast(isAmb ? "🚑 Critical arrival!" : "New walk-in", st.x + st.w / 2, st.y + 40, isAmb ? "#dc2626" : "#0369a1");
+  }
+
+  function getStation(id) {
+    return STATIONS.find(s => s.id === id);
+  }
+
+  function occupantsOf(stationId) {
+    return state.patients.filter(p => p.stationId === stationId);
+  }
+
+  function nextStepOf(p) {
+    return p.plan[p.stepIndex] || null;
+  }
+
+  function layoutPatients() {
+    for (const st of STATIONS) {
+      const occ = occupantsOf(st.id);
+      occ.forEach((p, idx) => {
+        if (st.id === "waiting") {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          p.x = st.x + 62 + col * 106;
+          p.y = st.y + 72 + row * 72;
+        } else if (st.id === "ambulance") {
+          p.x = st.x + 115;
+          p.y = st.y + 62 + idx * 54;
+        } else if (st.capacity === 2) {
+          p.x = st.x + 95 + idx * 126;
+          p.y = st.y + st.h / 2 + 12;
+        } else {
+          p.x = st.x + st.w / 2;
+          p.y = st.y + st.h / 2 + 12;
+        }
+      });
+    }
+  }
+
+  function assignPatientToStation(patient, station) {
+    const occ = occupantsOf(station.id);
+    if (occ.length >= station.capacity) {
+      addToast("Station full!", station.x + station.w / 2, station.y + 30, "#b91c1c");
+      return;
+    }
+
+    const needed = nextStepOf(patient);
+    if (station.type !== needed && station.type !== "waiting") {
+      addToast(`Needs ${STEP_LABELS[needed]}`, station.x + station.w / 2, station.y + 30, "#b45309");
+      return;
+    }
+
+    patient.stationId = station.id;
+    patient.stepProgress = 0;
+    if (patient.codeBlue && station.type === "trauma") {
+      patient.codeBlue = false;
+      patient.stability = 45;
+      addToast("Stabilized!", station.x + station.w / 2, station.y + 28, "#15803d");
+    }
+    layoutPatients();
+  }
+
+  function finishShift(won, reason) {
+    state.running = false;
+    ovTitle.textContent = won ? "Shift Complete!" : "Shift Failed";
+    ovDesc.textContent = reason;
+    const total = state.discharged + state.deaths + state.walkouts;
+    const rate = total > 0 ? Math.round((state.discharged / total) * 100) : 100;
+    ovStats.innerHTML = `
+      <div><strong>Final Score:</strong> ${state.score}</div>
+      <div><strong>Reputation:</strong> ${Math.max(0, Math.round(state.reputation))}%</div>
+      <div><strong>Survival Rate:</strong> ${rate}% (${state.discharged} discharged)</div>
+      <div><strong>Deaths:</strong> ${state.deaths} | <strong>Walk-outs:</strong> ${state.walkouts}</div>
+    `;
+    ovStats.classList.remove("hidden");
+    btnStart.textContent = "Play Again";
+    overlay.classList.remove("hidden");
+  }
+
+  function update(dt) {
+    if (!state.running || state.paused) return;
+    const scaled = dt * state.speed;
+
+    state.timeLeft = Math.max(0, state.timeLeft - scaled);
+    if (state.timeLeft <= 0) {
+      finishShift(true, "You kept the ER running until shift change. Great triage under pressure!");
+      return;
+    }
+
+    // Dynamic arrival rate gets faster as shift progresses
+    const progress = 1 - state.timeLeft / SHIFT_SECONDS;
+    const spawnInterval = Math.max(4.5, 9.5 - progress * 4.5);
+    state.spawnTimer -= scaled;
+    if (state.spawnTimer <= 0) {
+      spawnPatient();
+      state.spawnTimer = spawnInterval;
+    }
+
+    // Update patients
+    const toRemove = [];
+    for (const p of state.patients) {
+      const meta = LEVEL_META[p.level];
+      const st = getStation(p.stationId);
+      const needed = nextStepOf(p);
+
+      // Process treatment step if inside matching station
+      if (st && st.type === needed) {
+        const dur = STEP_DURATION[needed] || 4;
+        p.stepProgress += scaled / dur;
+        // Slowly stabilize while actively treated
+        if (!p.codeBlue) {
+          p.stability = Math.min(100, p.stability + scaled * 2.5);
+        }
+        if (p.stepProgress >= 1) {
+          if (needed === "triage") p.triaged = true;
+          p.stepIndex += 1;
+          p.stepProgress = 0;
+
+          if (p.stepIndex >= p.plan.length) {
+            state.discharged += 1;
+            const bonus = Math.round(p.stability) + (6 - p.level) * 40;
+            state.score += bonus;
+            state.reputation = Math.min(100, state.reputation + 2);
+            addToast(`+${bonus} Discharged`, st.x + st.w / 2, st.y + 30, "#15803d");
+            toRemove.push(p.id);
+            continue;
+          } else {
+            addToast(`Next: ${STEP_LABELS[nextStepOf(p)]}`, st.x + st.w / 2, st.y + 30, "#0369a1");
+          }
+        }
+      } else {
+        // Decay stability when waiting
+        if (p.codeBlue) {
+          p.codeBlueTimer -= scaled;
+          if (p.codeBlueTimer <= 0) {
+            state.deaths += 1;
+            state.reputation = Math.max(0, state.reputation - 22);
+            addToast("PATIENT LOST", p.x, p.y - 24, "#991b1b");
+            toRemove.push(p.id);
+            continue;
+          }
+        } else {
+          p.stability = Math.max(0, p.stability - meta.decay * scaled);
+          if (p.stability <= 0) {
+            p.codeBlue = true;
+            p.codeBlueTimer = 12;
+            p.triaged = true;
+            addToast("CODE BLUE!", p.x, p.y - 26, "#dc2626");
+          }
+        }
+
+        // Patience decay for walk-ins in waiting room
+        if (p.stationId === "waiting" && meta.patienceDecay > 0) {
+          p.patience = Math.max(0, p.patience - meta.patienceDecay * scaled);
+          if (p.patience <= 0) {
+            state.walkouts += 1;
+            state.reputation = Math.max(0, state.reputation - 8);
+            addToast("Walked out!", p.x, p.y - 24, "#b45309");
+            toRemove.push(p.id);
+            continue;
+          }
+        }
+      }
+    }
+
+    if (toRemove.length > 0) {
+      state.patients = state.patients.filter(p => !toRemove.includes(p.id));
+      if (toRemove.includes(state.selectedId)) state.selectedId = null;
+      layoutPatients();
+    }
+
+    // Update toasts
+    state.toasts.forEach(t => {
+      t.y -= scaled * 18;
+      t.life -= scaled;
+    });
+    state.toasts = state.toasts.filter(t => t.life > 0);
+
+    // Fail checks
+    if (state.deaths >= MAX_DEATHS) {
+      finishShift(false, `Fatalities reached the shift limit (${MAX_DEATHS}).`);
+      return;
+    }
+    if (state.reputation <= 0) {
+      finishShift(false, "Hospital reputation dropped to 0%.");
+      return;
+    }
+
+    updateHUD();
+  }
+
+  function updateHUD() {
+    const mins = Math.floor(state.timeLeft / 60);
+    const secs = Math.floor(state.timeLeft % 60);
+    uiTime.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    uiRep.textContent = `${Math.round(state.reputation)}%`;
+    uiDischarged.textContent = state.discharged;
+    uiDeaths.textContent = `${state.deaths} / ${MAX_DEATHS}`;
+    uiWalkouts.textContent = state.walkouts;
+    uiScore.textContent = state.score;
+
+    const p = state.patients.find(pt => pt.id === state.selectedId);
+    if (!p) {
+      inspectorBody.className = "muted";
+      inspectorBody.innerHTML = "Click a patient to inspect vitals and assign them to an available station.";
+      return;
+    }
+
+    const meta = LEVEL_META[p.level];
+    const stabColor = p.stability > 55 ? "#22c55e" : p.stability > 30 ? "#eab308" : "#ef4444";
+    const stepsHtml = p.plan.map((s, idx) => {
+      const cls = idx < p.stepIndex ? "step-done" : idx === p.stepIndex ? "step-next" : "";
+      return `<li class="${cls}">${STEP_LABELS[s]}</li>`;
+    }).join("");
+
+    inspectorBody.className = "";
+    inspectorBody.innerHTML = `
+      <div class="p-badge" style="background:${p.triaged ? meta.color : "#64748b"}">
+        ${p.triaged ? `L${p.level} · ${meta.name}` : "Untriaged"}
+      </div>
+      <div><strong>${p.name}</strong></div>
+      <div style="color:#94a3b8;font-size:12px;margin-bottom:8px;">
+        ${p.triaged ? p.condition : "Needs triage assessment"}
+      </div>
+      <div>Stability: <strong>${p.codeBlue ? "CODE BLUE" : Math.round(p.stability) + "%"}</strong></div>
+      <div class="bar"><div style="width:${p.stability}%;background:${stabColor}"></div></div>
+      <div>Patience: <strong>${Math.round(p.patience)}%</strong></div>
+      <div class="bar"><div style="width:${p.patience}%;background:#38bdf8"></div></div>
+      <div style="margin-top:6px;"><strong>Treatment Plan:</strong></div>
+      <ul class="step-list">${stepsHtml}</ul>
+      <div style="font-size:12px;color:#94a3b8;margin-top:6px;">
+        Click a highlighted station to move this patient.
+      </div>
+    `;
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle hospital floor grid
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    const selected = state ? state.patients.find(p => p.id === state.selectedId) : null;
+    const needed = selected ? nextStepOf(selected) : null;
+
+    // Draw stations
+    for (const st of STATIONS) {
+      const occ = state ? occupantsOf(st.id) : [];
+      const isTarget = selected && st.type === needed && occ.length < st.capacity;
+
+      ctx.fillStyle = st.bg;
+      ctx.beginPath();
+      ctx.roundRect(st.x, st.y, st.w, st.h, 12);
+      ctx.fill();
+
+      ctx.lineWidth = isTarget ? 4 : 2;
+      ctx.strokeStyle = isTarget ? "#0ea5e9" : "#94a3b8";
+      ctx.stroke();
+
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(st.label, st.x + 12, st.y + 22);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "11px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`${occ.length}/${st.capacity}`, st.x + st.w - 12, st.y + 22);
+    }
+
+    if (!state) return;
+
+    // Draw patients
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
+    for (const p of state.patients) {
+      const meta = LEVEL_META[p.level];
+      const isSelected = p.id === state.selectedId;
+      const urgentRing = p.codeBlue || p.stability < 30;
+
+      // Shadow
+      ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 20, 20, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Urgent pulse ring
+      if (urgentRing) {
+        ctx.strokeStyle = `rgba(220, 38, 38, ${0.4 + pulse * 0.6})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 26 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Selection ring
+      if (isSelected) {
+        ctx.strokeStyle = "#0ea5e9";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Patient token
+      ctx.fillStyle = p.triaged ? meta.color : "#64748b";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.triaged ? `L${p.level}` : "?", p.x, p.y);
+
+      // Stability mini-bar below
+      const bw = 38;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(p.x - bw / 2, p.y + 22, bw, 5);
+      ctx.fillStyle = p.stability > 55 ? "#22c55e" : p.stability > 30 ? "#eab308" : "#ef4444";
+      ctx.fillRect(p.x - bw / 2, p.y + 22, bw * (p.stability / 100), 5);
+
+      // Treatment progress ring
+      if (p.stepProgress > 0) {
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.stepProgress);
+        ctx.stroke();
+      }
+    }
+
+    // Floating toasts
+    ctx.textAlign = "center";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    for (const t of state.toasts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, t.life));
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.1, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (state) update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  canvas.addEventListener("click", (e) => {
+    if (!state || !state.running) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+    // 1. Check if user clicked a patient
+    const clickedPatient = state.patients.find(p => Math.hypot(p.x - x, p.y - y) <= 23);
+    if (clickedPatient) {
+      state.selectedId = clickedPatient.id;
+      updateHUD();
+      return;
+    }
+
+    // 2. If a patient is selected, check if user clicked a station
+    if (state.selectedId !== null) {
+      const selected = state.patients.find(p => p.id === state.selectedId);
+      const clickedStation = STATIONS.find(s => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
+      if (selected && clickedStation) {
+        assignPatientToStation(selected, clickedStation);
+        updateHUD();
+      }
+    }
+  });
+
+  btnPause.addEventListener("click", () => {
+    if (!state || !state.running) return;
+    state.paused = !state.paused;
+    btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+  });
+
+  btnSpeed.addEventListener("click", () => {
+    if (!state || !state.running) return;
+    state.speed = state.speed === 1 ? 2 : 1;
+    btnSpeed.textContent = `${state.speed}× Speed`;
+  });
+
+  btnStart.addEventListener("click", resetGame);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && state && state.running) {
+      e.preventDefault();
+      state.paused = !state.paused;
+      btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+    }
+  });
+
+  render();
+  requestAnimationFrame(loop);
+})();

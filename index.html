@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Blue: Triage — ER Simulation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <div class="brand">
+        <span class="cross">+</span>
+        <span>CODE BLUE: TRIAGE</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><label>SHIFT</label><span id="ui-time">03:00</span></div>
+        <div class="stat"><label>REPUTATION</label><span id="ui-rep">100%</span></div>
+        <div class="stat"><label>DISCHARGED</label><span id="ui-discharged">0</span></div>
+        <div class="stat"><label>DEATHS</label><span id="ui-deaths">0 / 3</span></div>
+        <div class="stat"><label>WALK-OUTS</label><span id="ui-walkouts">0</span></div>
+        <div class="stat"><label>SCORE</label><span id="ui-score">0</span></div>
+      </div>
+      <div class="controls">
+        <button id="btn-pause" title="Space to Pause">⏸ Pause</button>
+        <button id="btn-speed" title="Toggle 1x / 2x Speed">1× Speed</button>
+      </div>
+    </header>
+
+    <main id="stage">
+      <canvas id="game" width="1160" height="620"></canvas>
+
+      <aside id="inspector">
+        <h3>Selected Patient</h3>
+        <div id="inspector-body" class="muted">
+          Click a patient to inspect vitals and assign them to an available station.
+        </div>
+        <div class="legend">
+          <h4>Triage Acuity</h4>
+          <div class="leg-row"><span class="dot l1"></span> L1 Resuscitation (Red)</div>
+          <div class="leg-row"><span class="dot l2"></span> L2 Emergent (Orange)</div>
+          <div class="leg-row"><span class="dot l3"></span> L3 Urgent (Yellow)</div>
+          <div class="leg-row"><span class="dot l4"></span> L4 Less Urgent (Green)</div>
+          <div class="leg-row"><span class="dot l5"></span> L5 Non-Urgent (Blue)</div>
+        </div>
+      </aside>
+    </main>
+
+    <div id="overlay">
+      <div class="card">
+        <h1 id="ov-title">Code Blue: Triage</h1>
+        <p id="ov-desc">
+          Manage your 2D Emergency Room for a 3-minute shift. Click incoming patients and assign them to Triage, X-Ray, Treatment Bays, or Trauma before their stability runs out.
+        </p>
+        <div id="ov-stats" class="hidden"></div>
+        <button id="btn-start" class="primary">Start Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
