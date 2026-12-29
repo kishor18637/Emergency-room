@@ -20,6 +20,9 @@
   const uiDischarged = document.getElementById("ui-discharged");
   const uiDeaths = document.getElementById("ui-deaths");
   const uiWalkouts = document.getElementById("ui-walkouts");
+  const uiBeds = document.getElementById("ui-beds");
+  const uiStaff = document.getElementById("ui-staff");
+  const uiEquip = document.getElementById("ui-equip");
   const uiMeds = document.getElementById("ui-meds");
   const uiSupplies = document.getElementById("ui-supplies");
   const uiScore = document.getElementById("ui-score");
@@ -447,6 +450,22 @@
     uiDischarged.textContent = state.discharged;
     uiDeaths.textContent = `${state.deaths} / ${MAX_DEATHS}`;
     uiWalkouts.textContent = state.walkouts;
+    const bedStations = STATIONS.filter(s => s.type === "bed" || s.type === "trauma" || s.type === "proc");
+    const bedsFree = bedStations.filter(s => occupantsOf(s.id).length < s.capacity).length;
+    const equipStations = STATIONS.filter(s => s.type === "xray" || s.type === "lab");
+    const equipFree = equipStations.filter(s => occupantsOf(s.id).length < s.capacity).length;
+    const staffBusy = state.staff.filter(s => {
+      if (s.role === "doctor") return state.patients.some(p => p.stationId.startsWith("bed") && (s.id === "doc1" ? p.stationId === "bed1" : p.stationId !== "bed1"));
+      if (s.role === "nurse") return state.patients.some(p => p.stationId === (s.id === "nurse1" ? "triage1" : "waiting"));
+      if (s.role === "tech") return state.patients.some(p => p.stationId === "xray1" || p.stationId === "lab1");
+      if (s.role === "trauma") return state.patients.some(p => p.stationId === "trauma1");
+      return false;
+    }).length;
+    const staffFree = state.staff.length - staffBusy;
+
+    uiBeds.textContent = `${bedsFree} / ${bedStations.length}`;
+    uiStaff.textContent = `${staffFree} / ${state.staff.length}`;
+    uiEquip.textContent = `${equipFree} / ${equipStations.length}`;
     uiMeds.textContent = state.resources.meds;
     uiSupplies.textContent = state.resources.supplies;
     uiScore.textContent = state.score;
