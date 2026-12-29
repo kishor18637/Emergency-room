@@ -62,15 +62,24 @@
 
   // Floor plan stations
   const STATIONS = [
-    { id: "waiting", type: "waiting", label: "WAITING ROOM", x: 24, y: 24, w: 230, h: 350, capacity: 8, bg: "#e2e8f0" },
-    { id: "ambulance", type: "ambulance", label: "AMBULANCE BAY", x: 24, y: 400, w: 230, h: 196, capacity: 3, bg: "#fee2e2" },
-    { id: "triage1", type: "triage", label: "TRIAGE DESK", x: 290, y: 24, w: 190, h: 130, capacity: 1, bg: "#dbeafe" },
-    { id: "xray1", type: "xray", label: "X-RAY / SCANNER", x: 290, y: 184, w: 190, h: 150, capacity: 1, bg: "#ede9fe" },
-    { id: "trauma1", type: "trauma", label: "TRAUMA / RESUS", x: 290, y: 364, w: 190, h: 232, capacity: 1, bg: "#fecaca" },
-    { id: "bed1", type: "bed", label: "TREATMENT BAY 1", x: 520, y: 24, w: 260, h: 170, capacity: 1, bg: "#dcfce7" },
-    { id: "bed2", type: "bed", label: "TREATMENT BAY 2", x: 520, y: 224, w: 260, h: 170, capacity: 1, bg: "#dcfce7" },
-    { id: "bed3", type: "bed", label: "TREATMENT BAY 3", x: 520, y: 424, w: 260, h: 172, capacity: 1, bg: "#dcfce7" },
-    { id: "discharge1", type: "discharge", label: "DISCHARGE DESK", x: 820, y: 210, w: 316, h: 200, capacity: 2, bg: "#fef9c3" },
+    // West Wing: Intake & Reception
+    { id: "reception", type: "reception", label: "RECEPTION / CHECK-IN", x: 20, y: 20, w: 220, h: 78, capacity: 2, bg: "#e0f2fe" },
+    { id: "waiting", type: "waiting", label: "WAITING ROOM", x: 20, y: 112, w: 220, h: 280, capacity: 8, bg: "#e2e8f0" },
+    { id: "ambulance", type: "ambulance", label: "AMBULANCE BAY", x: 20, y: 408, w: 220, h: 192, capacity: 3, bg: "#fee2e2" },
+    // Center Spine: Assessment & Diagnostics
+    { id: "triage1", type: "triage", label: "TRIAGE DESK", x: 266, y: 20, w: 190, h: 120, capacity: 1, bg: "#dbeafe" },
+    { id: "xray1", type: "xray", label: "X-RAY / SCANNER", x: 266, y: 158, w: 190, h: 120, capacity: 1, bg: "#ede9fe" },
+    { id: "lab1", type: "lab", label: "LAB / BLOOD DRAW", x: 266, y: 296, w: 190, h: 96, capacity: 1, bg: "#f3e8ff" },
+    { id: "trauma1", type: "trauma", label: "TRAUMA / RESUS", x: 266, y: 408, w: 190, h: 192, capacity: 1, bg: "#fecaca" },
+    // East Wing: Patient Beds & Treatment Areas
+    { id: "bed1", type: "bed", label: "TREATMENT BAY 1", x: 484, y: 20, w: 280, h: 132, capacity: 1, bg: "#dcfce7" },
+    { id: "bed2", type: "bed", label: "TREATMENT BAY 2", x: 484, y: 170, w: 280, h: 132, capacity: 1, bg: "#dcfce7" },
+    { id: "bed3", type: "bed", label: "TREATMENT BAY 3", x: 484, y: 320, w: 280, h: 132, capacity: 1, bg: "#dcfce7" },
+    { id: "proc1", type: "proc", label: "PROCEDURE ROOM", x: 484, y: 470, w: 280, h: 130, capacity: 1, bg: "#ccfbf1" },
+    // Far East: Resource Stations & Discharge
+    { id: "pharmacy", type: "resource", label: "PHARMACY / MEDS", x: 794, y: 20, w: 346, h: 112, capacity: 0, bg: "#ffedd5" },
+    { id: "supply", type: "resource", label: "SUPPLY CABINET", x: 794, y: 150, w: 346, h: 112, capacity: 0, bg: "#f1f5f9" },
+    { id: "discharge1", type: "discharge", label: "DISCHARGE DESK", x: 794, y: 320, w: 346, h: 280, capacity: 2, bg: "#fef9c3" },
   ];
 
   const SHIFT_SECONDS = 180;
