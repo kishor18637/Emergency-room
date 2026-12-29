@@ -37,6 +37,7 @@
   const btnSurge = document.getElementById("btn-surge");
   const btnPause = document.getElementById("btn-pause");
   const btnSpeed = document.getElementById("btn-speed");
+  const btnRestart = document.getElementById("btn-restart");
   const overlay = document.getElementById("overlay");
   const ovTitle = document.getElementById("ov-title");
   const ovDesc = document.getElementById("ov-desc");
@@ -1039,6 +1040,10 @@
     if (!state || !state.running) return;
     state.speed = state.speed === 1 ? 2 : 1;
     btnSpeed.textContent = `${state.speed}× Speed`;
+  });
+
+  btnRestart.addEventListener("click", () => {
+    resetGame(state ? state.level : 1);
   });
 
   btnStart.addEventListener("click", () => resetGame(1));
