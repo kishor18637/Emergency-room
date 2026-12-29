@@ -26,6 +26,7 @@
   const uiMeds = document.getElementById("ui-meds");
   const uiSupplies = document.getElementById("ui-supplies");
   const uiScore = document.getElementById("ui-score");
+  const erStatus = document.getElementById("er-status");
   const inspectorBody = document.getElementById("inspector-body");
   const btnPause = document.getElementById("btn-pause");
   const btnSpeed = document.getElementById("btn-speed");
@@ -487,6 +488,19 @@
     uiMeds.textContent = state.resources.meds;
     uiSupplies.textContent = state.resources.supplies;
     uiScore.textContent = state.score;
+
+    const waitingPatients = state.patients.filter(p => p.stationId === "waiting" || p.stationId === "ambulance");
+    const activePatients = state.patients.filter(p => p.stationId !== "waiting" && p.stationId !== "ambulance");
+    const maxWait = waitingPatients.length > 0 ? Math.floor(Math.max(...waitingPatients.map(p => p.waitTime))) : 0;
+    const totalDone = state.discharged + state.deaths + state.walkouts;
+    const rate = totalDone > 0 ? Math.round((state.discharged / totalDone) * 100) : 100;
+    erStatus.innerHTML = `
+      <div>Waiting: <strong>${waitingPatients.length}</strong> (max ${maxWait}s)</div>
+      <div>In Treatment: <strong>${activePatients.length}</strong></div>
+      <div>Completed: <strong>${state.discharged}</strong> (${rate}% saved)</div>
+      <div>Beds: <strong>${bedsFree}/${bedStations.length}</strong> · Equip: <strong>${equipFree}/${equipStations.length}</strong></div>
+      <div>Meds: <strong>${state.resources.meds}</strong> · Supplies: <strong>${state.resources.supplies}</strong></div>
+    `;
 
     const p = state.patients.find(pt => pt.id === state.selectedId);
     if (!p) {
