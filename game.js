@@ -355,18 +355,30 @@
 
   function finishShift(won, reason) {
     state.running = false;
-    ovTitle.textContent = won ? "Shift Complete!" : "Shift Failed";
-    ovDesc.textContent = reason;
     const total = state.discharged + state.deaths + state.walkouts;
     const rate = total > 0 ? Math.round((state.discharged / total) * 100) : 100;
+
+    let grade = "F";
+    if (won) {
+      if (rate >= 95 && state.deaths === 0 && state.reputation >= 90) grade = "S";
+      else if (rate >= 85 && state.deaths <= 1) grade = "A";
+      else if (rate >= 70) grade = "B";
+      else grade = "C";
+    }
+
+    ovTitle.textContent = won ? `Victory! Level ${state.level} Complete` : "Game Over — Shift Failed";
+    ovTitle.style.color = won ? "#4ade80" : "#f87171";
+    ovDesc.textContent = reason;
     ovStats.innerHTML = `
+      <div><strong>Performance Grade:</strong> <span style="color:${won ? "#fde047" : "#f87171"};font-size:18px;">${grade}</span></div>
       <div><strong>Final Score:</strong> ${state.score}</div>
       <div><strong>Reputation:</strong> ${Math.max(0, Math.round(state.reputation))}%</div>
       <div><strong>Survival Rate:</strong> ${rate}% (${state.discharged} discharged)</div>
       <div><strong>Deaths:</strong> ${state.deaths} | <strong>Walk-outs:</strong> ${state.walkouts}</div>
+      <div><strong>Reserves Left:</strong> ${state.resources.meds} Meds · ${state.resources.supplies} Supplies</div>
     `;
     ovStats.classList.remove("hidden");
-    btnStart.textContent = "Play Again";
+    btnStart.textContent = won ? "Replay Level 1" : "Retry Level 1";
     overlay.classList.remove("hidden");
   }
 
