@@ -27,6 +27,9 @@
   const uiSupplies = document.getElementById("ui-supplies");
   const uiScore = document.getElementById("ui-score");
   const erStatus = document.getElementById("er-status");
+  const guideBar = document.getElementById("guide-bar");
+  const guideText = document.getElementById("guide-text");
+  const btnGuideHide = document.getElementById("btn-guide-hide");
   const inspectorBody = document.getElementById("inspector-body");
   const btnPause = document.getElementById("btn-pause");
   const btnSpeed = document.getElementById("btn-speed");
@@ -145,6 +148,7 @@
       spawnTimer: 1.5,
       nextId: 1,
       selectedId: null,
+      guideStep: 0,
       patients: [],
       staff: [
         { id: "doc1", role: "doctor", label: "DR", color: "#ffffff", accent: "#0284c7", homeStation: "bed1", x: 600, y: 80, tx: 600, ty: 80 },
@@ -501,6 +505,24 @@
       <div>Beds: <strong>${bedsFree}/${bedStations.length}</strong> · Equip: <strong>${equipFree}/${equipStations.length}</strong></div>
       <div>Meds: <strong>${state.resources.meds}</strong> · Supplies: <strong>${state.resources.supplies}</strong></div>
     `;
+
+    // Guided starter stage progression
+    if (state.guideStep === 0 && state.patients.some(p => p.stationId === "triage1" || p.triaged)) {
+      state.guideStep = 1;
+    }
+    if (state.guideStep === 1 && state.patients.some(p => p.stationId.startsWith("bed") || p.stationId === "trauma1" || p.stationId === "xray1")) {
+      state.guideStep = 2;
+    }
+    if (state.guideStep === 2 && state.discharged >= 1) {
+      state.guideStep = 3;
+    }
+    const GUIDE_MESSAGES = [
+      "<strong>Stage 1 · Step 1/3:</strong> Click a patient in the Waiting Room and assign them to the <strong>Triage Desk</strong> to reveal priority.",
+      "<strong>Stage 1 · Step 2/3:</strong> Prioritize the highest acuity patient (L1–L2 first) and assign them to an open <strong>Bed, X-Ray, or Trauma Bay</strong>.",
+      "<strong>Stage 1 · Step 3/3:</strong> Send a finished patient to the <strong>Discharge Desk</strong>. Click Pharmacy/Supply Cabinet to restock!",
+      "<strong>Stage 1 Complete!</strong> Great work — manage the incoming rush until the shift timer ends."
+    ];
+    guideText.innerHTML = GUIDE_MESSAGES[state.guideStep];
 
     const p = state.patients.find(pt => pt.id === state.selectedId);
     if (!p) {
@@ -902,6 +924,7 @@
   });
 
   btnStart.addEventListener("click", resetGame);
+  btnGuideHide.addEventListener("click", () => guideBar.classList.add("hidden"));
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && state && state.running) {
