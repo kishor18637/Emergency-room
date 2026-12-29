@@ -31,6 +31,9 @@
   const guideText = document.getElementById("guide-text");
   const btnGuideHide = document.getElementById("btn-guide-hide");
   const inspectorBody = document.getElementById("inspector-body");
+  const btnPower = document.getElementById("btn-power");
+  const btnIsolation = document.getElementById("btn-isolation");
+  const btnSurge = document.getElementById("btn-surge");
   const btnPause = document.getElementById("btn-pause");
   const btnSpeed = document.getElementById("btn-speed");
   const overlay = document.getElementById("overlay");
@@ -145,6 +148,11 @@
         maxMeds: 15,
         maxSupplies: 15,
       },
+      switches: {
+        powerOn: true,
+        isolationOn: false,
+        surgeOn: false,
+      },
       spawnTimer: 1.5,
       nextId: 1,
       selectedId: null,
@@ -163,6 +171,9 @@
     overlay.classList.add("hidden");
     btnPause.textContent = "⏸ Pause";
     btnSpeed.textContent = "1× Speed";
+    btnPower.textContent = "⚡ Power: ON";
+    btnIsolation.textContent = "🛡 Isolation: OFF";
+    btnSurge.textContent = "🚑 Surge: OFF";
     spawnPatient("walk_in");
     spawnPatient("walk_in");
     updateHUD();
@@ -362,12 +373,14 @@
       return;
     }
 
-    // Dynamic arrival rate gets faster as shift progresses
+    // Dynamic arrival rate gets faster as shift progresses (affected by Isolation / Surge switches)
     const progress = 1 - state.timeLeft / SHIFT_SECONDS;
-    const spawnInterval = Math.max(4.5, 9.5 - progress * 4.5);
+    let spawnInterval = Math.max(4.5, 9.5 - progress * 4.5);
+    if (state.switches.isolationOn) spawnInterval *= 1.45;
+    if (state.switches.surgeOn) spawnInterval *= 0.6;
     state.spawnTimer -= scaled;
     if (state.spawnTimer <= 0) {
-      spawnPatient();
+      spawnPatient(state.switches.surgeOn && Math.random() < 0.55 ? "ambulance" : undefined);
       state.spawnTimer = spawnInterval;
     }
 
@@ -381,7 +394,8 @@
       // Process treatment step if inside matching station
       if (st && st.type === needed) {
         const dur = STEP_DURATION[needed] || 4;
-        p.stepProgress += scaled / dur;
+        const powerFactor = state.switches.powerOn ? 1 : 0.5;
+        p.stepProgress += (scaled * powerFactor) / dur;
         // Slowly stabilize while actively treated
         if (!p.codeBlue) {
           p.stability = Math.min(100, p.stability + scaled * 2.5);
@@ -395,7 +409,8 @@
 
           if (p.stepIndex >= p.plan.length) {
             state.discharged += 1;
-            const bonus = Math.round(p.stability) + (6 - p.level) * 40;
+            const baseBonus = Math.round(p.stability) + (6 - p.level) * 40;
+            const bonus = state.switches.surgeOn ? Math.round(baseBonus * 1.5) : baseBonus;
             state.score += bonus;
             state.reputation = Math.min(100, state.reputation + 2);
             addToast(`+${bonus} Discharged`, st.x + st.w / 2, st.y + 30, "#15803d");
@@ -418,7 +433,8 @@
             continue;
           }
         } else {
-          p.stability = Math.max(0, p.stability - meta.decay * scaled);
+          const decayMult = (state.switches.isolationOn && p.stationId === "waiting") ? 0.6 : 1;
+          p.stability = Math.max(0, p.stability - meta.decay * decayMult * scaled);
           if (p.stability <= 0) {
             p.codeBlue = true;
             p.codeBlueTimer = 12;
@@ -954,6 +970,27 @@
         updateHUD();
       }
     }
+  });
+
+  btnPower.addEventListener("click", () => {
+    if (!state || !state.running) return;
+    state.switches.powerOn = !state.switches.powerOn;
+    btnPower.textContent = state.switches.powerOn ? "⚡ Power: ON" : "⚡ Power: OUTAGE";
+    addToast(state.switches.powerOn ? "Power restored" : "Power outage (0.5× speed)", LOGICAL_W / 2, 50, state.switches.powerOn ? "#15803d" : "#dc2626");
+  });
+
+  btnIsolation.addEventListener("click", () => {
+    if (!state || !state.running) return;
+    state.switches.isolationOn = !state.switches.isolationOn;
+    btnIsolation.textContent = state.switches.isolationOn ? "🛡 Isolation: ON" : "🛡 Isolation: OFF";
+    addToast(state.switches.isolationOn ? "Isolation active" : "Isolation off", LOGICAL_W / 2, 50, "#0284c7");
+  });
+
+  btnSurge.addEventListener("click", () => {
+    if (!state || !state.running) return;
+    state.switches.surgeOn = !state.switches.surgeOn;
+    btnSurge.textContent = state.switches.surgeOn ? "🚑 Surge: ON" : "🚑 Surge: OFF";
+    addToast(state.switches.surgeOn ? "Code Surge: 1.5× score!" : "Surge ended", LOGICAL_W / 2, 50, "#ea580c");
   });
 
   btnPause.addEventListener("click", () => {
