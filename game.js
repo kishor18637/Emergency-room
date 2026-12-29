@@ -2,6 +2,19 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
 
+  const LOGICAL_W = 1160;
+  const LOGICAL_H = 620;
+
+  function initCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = LOGICAL_W * dpr;
+    canvas.height = LOGICAL_H * dpr;
+    canvas.style.aspectRatio = `${LOGICAL_W} / ${LOGICAL_H}`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  initCanvas();
+  window.addEventListener("resize", initCanvas);
+
   const uiTime = document.getElementById("ui-time");
   const uiRep = document.getElementById("ui-rep");
   const uiDischarged = document.getElementById("ui-discharged");
@@ -394,16 +407,16 @@
   }
 
   function render() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // Subtle hospital floor grid
     ctx.strokeStyle = "#e2e8f0";
     ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += 40) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    for (let x = 0; x < LOGICAL_W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LOGICAL_H); ctx.stroke();
     }
-    for (let y = 0; y < canvas.height; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    for (let y = 0; y < LOGICAL_H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LOGICAL_W, y); ctx.stroke();
     }
 
     const selected = state ? state.patients.find(p => p.id === state.selectedId) : null;
@@ -519,8 +532,8 @@
   canvas.addEventListener("click", (e) => {
     if (!state || !state.running) return;
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const x = (e.clientX - rect.left) * (LOGICAL_W / rect.width);
+    const y = (e.clientY - rect.top) * (LOGICAL_H / rect.height);
 
     // 1. Check if user clicked a patient
     const clickedPatient = state.patients.find(p => Math.hypot(p.x - x, p.y - y) <= 23);
