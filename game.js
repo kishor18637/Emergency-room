@@ -16,6 +16,7 @@
   window.addEventListener("resize", initCanvas);
 
   const uiTime = document.getElementById("ui-time");
+  const uiPatients = document.getElementById("ui-patients");
   const uiRep = document.getElementById("ui-rep");
   const uiDischarged = document.getElementById("ui-discharged");
   const uiDeaths = document.getElementById("ui-deaths");
@@ -543,6 +544,7 @@
     const mins = Math.floor(state.timeLeft / 60);
     const secs = Math.floor(state.timeLeft % 60);
     uiTime.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    uiPatients.textContent = state.patients.length;
     uiRep.textContent = `${Math.round(state.reputation)}%`;
     uiDischarged.textContent = state.discharged;
     uiDeaths.textContent = `${state.deaths} / ${MAX_DEATHS}`;
@@ -572,9 +574,11 @@
     const maxWait = waitingPatients.length > 0 ? Math.floor(Math.max(...waitingPatients.map(p => p.waitTime))) : 0;
     const totalDone = state.discharged + state.deaths + state.walkouts;
     const rate = totalDone > 0 ? Math.round((state.discharged / totalDone) * 100) : 100;
+    const pCounts = [1, 2, 3, 4, 5].map(l => state.patients.filter(p => p.level === l).length);
     erStatus.innerHTML = `
       <div>Waiting: <strong>${waitingPatients.length}</strong> (max ${maxWait}s)</div>
       <div>In Treatment: <strong>${activePatients.length}</strong></div>
+      <div>Priorities: <strong>L1:${pCounts[0]} L2:${pCounts[1]} L3:${pCounts[2]} L4:${pCounts[3]} L5:${pCounts[4]}</strong></div>
       <div>Completed: <strong>${state.discharged}</strong> (${rate}% saved)</div>
       <div>Beds: <strong>${bedsFree}/${bedStations.length}</strong> · Equip: <strong>${equipFree}/${equipStations.length}</strong></div>
       <div>Meds: <strong>${state.resources.meds}</strong> · Supplies: <strong>${state.resources.supplies}</strong></div>
