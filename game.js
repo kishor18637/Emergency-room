@@ -20,6 +20,8 @@
   const uiDischarged = document.getElementById("ui-discharged");
   const uiDeaths = document.getElementById("ui-deaths");
   const uiWalkouts = document.getElementById("ui-walkouts");
+  const uiMeds = document.getElementById("ui-meds");
+  const uiSupplies = document.getElementById("ui-supplies");
   const uiScore = document.getElementById("ui-score");
   const inspectorBody = document.getElementById("inspector-body");
   const btnPause = document.getElementById("btn-pause");
@@ -112,6 +114,12 @@
       deaths: 0,
       walkouts: 0,
       score: 0,
+      resources: {
+        meds: 10,
+        supplies: 10,
+        maxMeds: 15,
+        maxSupplies: 15,
+      },
       spawnTimer: 1.5,
       nextId: 1,
       selectedId: null,
@@ -285,6 +293,8 @@
         }
         if (p.stepProgress >= 1) {
           if (needed === "triage") p.triaged = true;
+          if (needed === "bed" && state.resources.meds > 0) state.resources.meds -= 1;
+          if ((needed === "trauma" || needed === "xray") && state.resources.supplies > 0) state.resources.supplies -= 1;
           p.stepIndex += 1;
           p.stepProgress = 0;
 
@@ -369,6 +379,8 @@
     uiDischarged.textContent = state.discharged;
     uiDeaths.textContent = `${state.deaths} / ${MAX_DEATHS}`;
     uiWalkouts.textContent = state.walkouts;
+    uiMeds.textContent = state.resources.meds;
+    uiSupplies.textContent = state.resources.supplies;
     uiScore.textContent = state.score;
 
     const p = state.patients.find(pt => pt.id === state.selectedId);
@@ -535,7 +547,23 @@
     const x = (e.clientX - rect.left) * (LOGICAL_W / rect.width);
     const y = (e.clientY - rect.top) * (LOGICAL_H / rect.height);
 
-    // 1. Check if user clicked a patient
+    // 1. Check if user clicked a resource station to restock
+    const clickedResource = STATIONS.find(
+      s => s.type === "resource" && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h
+    );
+    if (clickedResource) {
+      if (clickedResource.id === "pharmacy") {
+        state.resources.meds = state.resources.maxMeds;
+        addToast("Meds restocked!", clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#ea580c");
+      } else if (clickedResource.id === "supply") {
+        state.resources.supplies = state.resources.maxSupplies;
+        addToast("Supplies restocked!", clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#0284c7");
+      }
+      updateHUD();
+      return;
+    }
+
+    // 2. Check if user clicked a patient
     const clickedPatient = state.patients.find(p => Math.hypot(p.x - x, p.y - y) <= 23);
     if (clickedPatient) {
       state.selectedId = clickedPatient.id;
