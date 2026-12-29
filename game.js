@@ -42,6 +42,7 @@
   const ovStats = document.getElementById("ov-stats");
   const btnStart = document.getElementById("btn-start");
   const btnLevel2 = document.getElementById("btn-level2");
+  const btnLevel3 = document.getElementById("btn-level3");
 
   const LEVEL_META = {
     1: { name: "Resuscitation", color: "#ef4444", decay: 4.8, patienceDecay: 0 },
@@ -134,6 +135,7 @@
 
   function resetGame(level = 1) {
     const isL2 = level === 2;
+    const isL3 = level === 3;
     state = {
       level,
       running: true,
@@ -146,16 +148,16 @@
       walkouts: 0,
       score: 0,
       resources: {
-        meds: isL2 ? 5 : 10,
-        supplies: isL2 ? 5 : 10,
-        maxMeds: isL2 ? 6 : 15,
-        maxSupplies: isL2 ? 6 : 15,
-        restocksLeft: isL2 ? 2 : 99,
+        meds: isL3 ? 4 : isL2 ? 5 : 10,
+        supplies: isL3 ? 4 : isL2 ? 5 : 10,
+        maxMeds: isL3 ? 5 : isL2 ? 6 : 15,
+        maxSupplies: isL3 ? 5 : isL2 ? 6 : 15,
+        restocksLeft: isL3 ? 1 : isL2 ? 2 : 99,
       },
       switches: {
-        powerOn: true,
+        powerOn: !isL3, // Level 3 starts in a power outage
         isolationOn: false,
-        surgeOn: false,
+        surgeOn: isL3,
       },
       spawnTimer: 1.5,
       nextId: 1,
@@ -175,11 +177,11 @@
     overlay.classList.add("hidden");
     btnPause.textContent = "⏸ Pause";
     btnSpeed.textContent = "1× Speed";
-    btnPower.textContent = "⚡ Power: ON";
-    btnIsolation.textContent = "🛡 Isolation: OFF";
-    btnSurge.textContent = "🚑 Surge: OFF";
+    btnPower.textContent = state.switches.powerOn ? "⚡ Power: ON" : "⚡ Power: OUTAGE";
+    btnIsolation.textContent = state.switches.isolationOn ? "🛡 Isolation: ON" : "🛡 Isolation: OFF";
+    btnSurge.textContent = state.switches.surgeOn ? "🚑 Surge: ON" : "🚑 Surge: OFF";
     spawnPatient("walk_in");
-    spawnPatient("walk_in");
+    spawnPatient(isL3 ? "ambulance" : "walk_in");
     updateHUD();
   }
 
@@ -505,11 +507,14 @@
     resolveSpriteCollisions();
 
     // Level completion based on successful resource management
-    const goalDischarged = state.level === 2 ? 7 : 5;
-    if (state.discharged >= goalDischarged && state.reputation >= 60 && state.resources.meds > 0 && state.resources.supplies > 0) {
-      const nextMsg = state.level === 2
-        ? "Level 2 Complete! You mastered limited-resource ER allocation."
-        : "Stage 1 Complete! You discharged 5 patients with healthy reserves. Try Level 2 for strict scarcity!";
+    const goalDischarged = state.level === 3 ? 9 : state.level === 2 ? 7 : 5;
+    const minRep = state.level === 3 ? 65 : 60;
+    if (state.discharged >= goalDischarged && state.reputation >= minRep && state.resources.meds > 0 && state.resources.supplies > 0) {
+      const nextMsg = state.level === 3
+        ? "Level 3 Complete! You survived the Advanced ER under surge, outage, and strict scarcity!"
+        : state.level === 2
+          ? "Level 2 Complete! You mastered limited-resource ER allocation. Try Level 3!"
+          : "Stage 1 Complete! You discharged 5 patients with healthy reserves. Try Level 2 or 3!";
       finishShift(true, nextMsg);
       return;
     }
@@ -1022,6 +1027,7 @@
 
   btnStart.addEventListener("click", () => resetGame(1));
   btnLevel2.addEventListener("click", () => resetGame(2));
+  btnLevel3.addEventListener("click", () => resetGame(3));
   btnGuideHide.addEventListener("click", () => guideBar.classList.add("hidden"));
 
   window.addEventListener("keydown", (e) => {
