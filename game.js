@@ -41,6 +41,7 @@
   const ovDesc = document.getElementById("ov-desc");
   const ovStats = document.getElementById("ov-stats");
   const btnStart = document.getElementById("btn-start");
+  const btnLevel2 = document.getElementById("btn-level2");
 
   const LEVEL_META = {
     1: { name: "Resuscitation", color: "#ef4444", decay: 4.8, patienceDecay: 0 },
@@ -131,8 +132,10 @@
   let state = null;
   let lastTs = 0;
 
-  function resetGame() {
+  function resetGame(level = 1) {
+    const isL2 = level === 2;
     state = {
+      level,
       running: true,
       paused: false,
       speed: 1,
@@ -143,10 +146,11 @@
       walkouts: 0,
       score: 0,
       resources: {
-        meds: 10,
-        supplies: 10,
-        maxMeds: 15,
-        maxSupplies: 15,
+        meds: isL2 ? 5 : 10,
+        supplies: isL2 ? 5 : 10,
+        maxMeds: isL2 ? 6 : 15,
+        maxSupplies: isL2 ? 6 : 15,
+        restocksLeft: isL2 ? 2 : 99,
       },
       switches: {
         powerOn: true,
@@ -500,9 +504,13 @@
     // Sprite collision detection & soft separation (staff vs staff, staff vs patients)
     resolveSpriteCollisions();
 
-    // Level completion based on successful resource management (Stage 1 goal)
-    if (state.discharged >= 5 && state.reputation >= 60 && state.resources.meds > 0 && state.resources.supplies > 0) {
-      finishShift(true, "Stage 1 Complete! You discharged 5 patients while keeping Reputation ≥ 60% and supplies stocked.");
+    // Level completion based on successful resource management
+    const goalDischarged = state.level === 2 ? 7 : 5;
+    if (state.discharged >= goalDischarged && state.reputation >= 60 && state.resources.meds > 0 && state.resources.supplies > 0) {
+      const nextMsg = state.level === 2
+        ? "Level 2 Complete! You mastered limited-resource ER allocation."
+        : "Stage 1 Complete! You discharged 5 patients with healthy reserves. Try Level 2 for strict scarcity!";
+      finishShift(true, nextMsg);
       return;
     }
 
@@ -942,12 +950,19 @@
       s => s.type === "resource" && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h
     );
     if (clickedResource) {
+      if (state.resources.restocksLeft <= 0) {
+        addToast("No restocks left!", clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#dc2626");
+        return;
+      }
+      if (state.level === 2) state.resources.restocksLeft -= 1;
       if (clickedResource.id === "pharmacy") {
         state.resources.meds = state.resources.maxMeds;
-        addToast("Meds restocked!", clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#ea580c");
+        const leftNote = state.level === 2 ? ` (${state.resources.restocksLeft} left)` : "";
+        addToast(`Meds restocked!${leftNote}`, clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#ea580c");
       } else if (clickedResource.id === "supply") {
         state.resources.supplies = state.resources.maxSupplies;
-        addToast("Supplies restocked!", clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#0284c7");
+        const leftNote = state.level === 2 ? ` (${state.resources.restocksLeft} left)` : "";
+        addToast(`Supplies restocked!${leftNote}`, clickedResource.x + clickedResource.w / 2, clickedResource.y + 40, "#0284c7");
       }
       updateHUD();
       return;
@@ -1005,7 +1020,8 @@
     btnSpeed.textContent = `${state.speed}× Speed`;
   });
 
-  btnStart.addEventListener("click", resetGame);
+  btnStart.addEventListener("click", () => resetGame(1));
+  btnLevel2.addEventListener("click", () => resetGame(2));
   btnGuideHide.addEventListener("click", () => guideBar.classList.add("hidden"));
 
   window.addEventListener("keydown", (e) => {
