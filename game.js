@@ -418,6 +418,125 @@
     `;
   }
 
+  function drawStationFurniture(st) {
+    ctx.save();
+    if (st.type === "reception") {
+      // Reception counter + monitor
+      ctx.fillStyle = "#0ea5e9";
+      ctx.beginPath(); ctx.roundRect(st.x + 24, st.y + 34, st.w - 48, 22, 6); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(st.x + 42, st.y + 38, 24, 14);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(st.x + 44, st.y + 40, 20, 10);
+    } else if (st.type === "waiting") {
+      // Rows of waiting room chairs
+      ctx.fillStyle = "#94a3b8";
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+          ctx.beginPath();
+          ctx.roundRect(st.x + 26 + c * 44, st.y + 62 + r * 72, 30, 16, 4);
+          ctx.fill();
+        }
+      }
+      // Small magazine table
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(st.x + 76, st.y + 250, 68, 22);
+    } else if (st.type === "ambulance") {
+      // Striped hazard border + ambulance silhouette
+      ctx.fillStyle = "#fca5a5";
+      for (let i = 0; i < 6; i++) {
+        ctx.fillRect(st.x + 16 + i * 32, st.y + st.h - 14, 18, 6);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(st.x + 26, st.y + 48, 168, 86, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(st.x + 98, st.y + 72, 24, 8);
+      ctx.fillRect(st.x + 106, st.y + 64, 8, 24);
+    } else if (st.type === "triage") {
+      // Triage desk + vitals monitor
+      ctx.fillStyle = "#60a5fa";
+      ctx.beginPath(); ctx.roundRect(st.x + 26, st.y + 40, st.w - 52, 26, 6); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(st.x + 118, st.y + 44, 24, 16);
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(st.x + 121, st.y + 50, 18, 2);
+    } else if (st.type === "xray") {
+      // X-Ray bed + scanner gantry
+      ctx.fillStyle = "#c4b5fd";
+      ctx.beginPath(); ctx.roundRect(st.x + 34, st.y + 46, 122, 46, 8); ctx.fill();
+      ctx.fillStyle = "#6d28d9";
+      ctx.beginPath(); ctx.roundRect(st.x + 76, st.y + 38, 38, 62, 6); ctx.fill();
+    } else if (st.type === "lab") {
+      // Lab bench + test tubes
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath(); ctx.roundRect(st.x + 22, st.y + 42, st.w - 44, 22, 5); ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(st.x + 40 + i * 28, st.y + 46, 10, 14);
+      }
+    } else if (st.type === "trauma") {
+      // Trauma bed + crash cart + ECG
+      ctx.fillStyle = "#f87171";
+      ctx.beginPath(); ctx.roundRect(st.x + 42, st.y + 56, 106, 94, 10); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(st.x + 56, st.y + 64, 78, 20);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(st.x + 16, st.y + 136, 22, 36); // crash cart
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(st.x + 152, st.y + 60, 26, 22); // ECG monitor
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(st.x + 155, st.y + 70, 20, 2);
+    } else if (st.type === "bed") {
+      // Standard hospital bed + pillow + IV stand
+      ctx.fillStyle = "#86efac";
+      ctx.strokeStyle = "#16a34a";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(st.x + 70, st.y + 40, 140, 68, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.roundRect(st.x + 80, st.y + 48, 32, 52, 6); ctx.fill();
+      // IV pole
+      ctx.fillStyle = "#64748b";
+      ctx.beginPath(); ctx.arc(st.x + 48, st.y + 52, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath(); ctx.arc(st.x + 48, st.y + 52, 4, 0, Math.PI * 2); ctx.fill();
+      // Bedside monitor
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(st.x + 224, st.y + 44, 30, 24);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(st.x + 228, st.y + 55, 22, 2);
+    } else if (st.type === "proc") {
+      // Surgical table + overhead lamp
+      ctx.fillStyle = "#5eead4";
+      ctx.beginPath(); ctx.roundRect(st.x + 72, st.y + 42, 136, 56, 8); ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.arc(st.x + 140, st.y + 70, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(st.x + 26, st.y + 52, 32, 40); // instrument tray
+    } else if (st.type === "resource") {
+      // Shelves & restock badge
+      const accent = st.id === "pharmacy" ? "#ea580c" : "#0284c7";
+      ctx.fillStyle = accent;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.roundRect(st.x + 26 + i * 74, st.y + 42, 58, 28, 5); ctx.fill();
+      }
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CLICK TO RESTOCK", st.x + st.w / 2, st.y + st.h - 14);
+    } else if (st.type === "discharge") {
+      // Discharge desk + exit arrows
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath(); ctx.roundRect(st.x + 36, st.y + 48, st.w - 72, 28, 6); ctx.fill();
+      ctx.fillStyle = "#854d0e";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("EXIT  →", st.x + st.w / 2, st.y + st.h - 28);
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
@@ -457,6 +576,8 @@
       ctx.font = "11px Segoe UI, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText(`${occ.length}/${st.capacity}`, st.x + st.w - 12, st.y + 22);
+
+      drawStationFurniture(st);
     }
 
     if (!state) return;
