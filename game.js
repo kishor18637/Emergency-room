@@ -177,6 +177,7 @@
       stepProgress: 0,
       stability: 100,
       patience: 100,
+      waitTime: 0,
       codeBlue: false,
       codeBlueTimer: 12,
       stationId,
@@ -205,6 +206,9 @@
   function layoutPatients() {
     for (const st of STATIONS) {
       const occ = occupantsOf(st.id);
+      if (st.id === "waiting" || st.id === "ambulance") {
+        occ.sort((a, b) => a.level - b.level || a.stability - b.stability || b.waitTime - a.waitTime);
+      }
       occ.forEach((p, idx) => {
         if (st.id === "waiting") {
           const col = idx % 2;
@@ -319,6 +323,7 @@
           }
         }
       } else {
+        p.waitTime += scaled;
         // Decay stability when waiting
         if (p.codeBlue) {
           p.codeBlueTimer -= scaled;
@@ -452,6 +457,7 @@
       <div class="bar"><div style="width:${p.stability}%;background:${stabColor}"></div></div>
       <div>Patience: <strong>${Math.round(p.patience)}%</strong></div>
       <div class="bar"><div style="width:${p.patience}%;background:#38bdf8"></div></div>
+      <div>Wait Time: <strong>${Math.floor(p.waitTime)}s</strong></div>
       <div style="margin-top:6px;"><strong>Treatment Plan:</strong></div>
       <ul class="step-list">${stepsHtml}</ul>
       <div style="font-size:12px;color:#94a3b8;margin-top:6px;">
