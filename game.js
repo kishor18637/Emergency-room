@@ -41,17 +41,35 @@
   };
 
   const CASES = [
-    { label: "Cardiac Arrest", level: 1, plan: ["trauma", "bed", "discharge"], source: "ambulance" },
-    { label: "Severe Trauma", level: 1, plan: ["trauma", "xray", "bed", "discharge"], source: "ambulance" },
-    { label: "Chest Pain", level: 2, plan: ["triage", "xray", "bed", "discharge"], source: "ambulance" },
-    { label: "Stroke Symptoms", level: 2, plan: ["triage", "xray", "bed", "discharge"], source: "walk_in" },
-    { label: "Arm Fracture", level: 3, plan: ["triage", "xray", "bed", "discharge"], source: "walk_in" },
-    { label: "High Fever", level: 3, plan: ["triage", "bed", "discharge"], source: "walk_in" },
-    { label: "Minor Laceration", level: 4, plan: ["triage", "bed", "discharge"], source: "walk_in" },
-    { label: "Ankle Sprain", level: 4, plan: ["triage", "xray", "discharge"], source: "walk_in" },
-    { label: "Mild Cold", level: 5, plan: ["triage", "discharge"], source: "walk_in" },
-    { label: "Rx Refill", level: 5, plan: ["triage", "discharge"], source: "walk_in" },
+    { label: "Cardiac Arrest", plan: ["trauma", "bed", "discharge"], source: "ambulance", vitals: { hr: 0, spo2: 72, temp: 36.1 }, flags: ["unresponsive", "airway"] },
+    { label: "Severe Trauma", plan: ["trauma", "xray", "bed", "discharge"], source: "ambulance", vitals: { hr: 138, spo2: 86, temp: 36.4 }, flags: ["heavy_bleeding", "shock"] },
+    { label: "Chest Pain", plan: ["triage", "xray", "bed", "discharge"], source: "ambulance", vitals: { hr: 118, spo2: 92, temp: 36.9 }, flags: ["high_risk", "chest_pain"] },
+    { label: "Stroke Symptoms", plan: ["triage", "xray", "bed", "discharge"], source: "walk_in", vitals: { hr: 102, spo2: 94, temp: 37.0 }, flags: ["neuro_deficit"] },
+    { label: "Arm Fracture", plan: ["triage", "xray", "bed", "discharge"], source: "walk_in", vitals: { hr: 96, spo2: 98, temp: 36.8 }, flags: ["imaging_needed"] },
+    { label: "High Fever", plan: ["triage", "bed", "discharge"], source: "walk_in", vitals: { hr: 108, spo2: 97, temp: 39.6 }, flags: ["fever", "iv_needed"] },
+    { label: "Minor Laceration", plan: ["triage", "bed", "discharge"], source: "walk_in", vitals: { hr: 82, spo2: 99, temp: 36.7 }, flags: ["sutures"] },
+    { label: "Ankle Sprain", plan: ["triage", "xray", "discharge"], source: "walk_in", vitals: { hr: 78, spo2: 99, temp: 36.6 }, flags: ["minor_injury"] },
+    { label: "Mild Cold", plan: ["triage", "discharge"], source: "walk_in", vitals: { hr: 74, spo2: 99, temp: 37.2 }, flags: [] },
+    { label: "Rx Refill", plan: ["triage", "discharge"], source: "walk_in", vitals: { hr: 70, spo2: 99, temp: 36.6 }, flags: [] },
   ];
+
+  // Assigns ESI-style triage priority (1–5) from fictional case vitals & symptom flags
+  function evaluateTriage(caseData) {
+    const { vitals, flags } = caseData;
+    if (flags.includes("unresponsive") || flags.includes("airway") || flags.includes("shock") || vitals.spo2 < 88) {
+      return { level: 1, reason: "Immediate life-saving intervention" };
+    }
+    if (flags.includes("high_risk") || flags.includes("chest_pain") || flags.includes("neuro_deficit") || vitals.hr >= 115 || vitals.spo2 < 95) {
+      return { level: 2, reason: "High-risk condition / abnormal vitals" };
+    }
+    if (flags.includes("imaging_needed") || flags.includes("iv_needed") || vitals.temp >= 39.0) {
+      return { level: 3, reason: "Urgent — multiple resources needed" };
+    }
+    if (flags.includes("sutures") || flags.includes("minor_injury")) {
+      return { level: 4, reason: "Less urgent — single resource" };
+    }
+    return { level: 5, reason: "Non-urgent — stable vitals" };
+  }
 
   const NAMES = [
     "A. Patel", "M. Rivera", "J. Chen", "S. Kim", "D. Brooks",
@@ -152,16 +170,17 @@
 
     let template;
     if (forcedSource === "ambulance") {
-      const crit = CASES.filter(c => c.level <= 2);
+      const crit = CASES.filter(c => evaluateTriage(c).level <= 2);
       template = crit[Math.floor(Math.random() * crit.length)];
     } else if (forcedSource === "walk_in") {
-      const walk = CASES.filter(c => c.level >= 2);
+      const walk = CASES.filter(c => evaluateTriage(c).level >= 2);
       template = walk[Math.floor(Math.random() * walk.length)];
     } else {
       template = CASES[Math.floor(Math.random() * CASES.length)];
     }
 
-    const isAmb = template.source === "ambulance" && template.level === 1;
+    const triage = evaluateTriage(template);
+    const isAmb = template.source === "ambulance" && triage.level === 1;
     const stationId = isAmb ? "ambulance" : "waiting";
     if (stationId === "waiting" && waiting.length >= 8) return;
     if (stationId === "ambulance" && amb.length >= 3) return;
@@ -170,7 +189,9 @@
       id: state.nextId++,
       name: NAMES[Math.floor(Math.random() * NAMES.length)],
       condition: template.label,
-      level: template.level,
+      vitals: template.vitals,
+      triageReason: triage.reason,
+      level: triage.level,
       triaged: isAmb, // Ambulance arrivals are pre-tagged critical
       plan: [...template.plan],
       stepIndex: 0,
@@ -453,6 +474,10 @@
       <div style="color:#94a3b8;font-size:12px;margin-bottom:8px;">
         ${p.triaged ? p.condition : "Needs triage assessment"}
       </div>
+      ${p.triaged ? `<div style="font-size:11px;color:#cbd5e1;background:#0f172a;padding:6px 8px;border-radius:6px;margin-bottom:8px;">
+        <strong>Vitals:</strong> HR ${p.vitals.hr} · SpO₂ ${p.vitals.spo2}% · ${p.vitals.temp}°C<br/>
+        <strong>Triage:</strong> ${p.triageReason}
+      </div>` : ""}
       <div>Stability: <strong>${p.codeBlue ? "CODE BLUE" : Math.round(p.stability) + "%"}</strong></div>
       <div class="bar"><div style="width:${p.stability}%;background:${stabColor}"></div></div>
       <div>Patience: <strong>${Math.round(p.patience)}%</strong></div>
