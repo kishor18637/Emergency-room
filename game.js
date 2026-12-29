@@ -299,6 +299,42 @@
     layoutPatients();
   }
 
+  function resolveSpriteCollisions() {
+    const minDist = 28;
+    // Keep staff from overlapping each other
+    for (let i = 0; i < state.staff.length; i++) {
+      for (let j = i + 1; j < state.staff.length; j++) {
+        const a = state.staff[i];
+        const b = state.staff[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.01 && d < minDist) {
+          const push = (minDist - d) * 0.5;
+          const nx = dx / d;
+          const ny = dy / d;
+          a.x -= nx * push;
+          a.y -= ny * push;
+          b.x += nx * push;
+          b.y += ny * push;
+        }
+      }
+    }
+    // Keep staff from stacking directly on top of patient sprites
+    for (const s of state.staff) {
+      for (const p of state.patients) {
+        const dx = s.x - p.x;
+        const dy = s.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.01 && d < 30) {
+          const push = 30 - d;
+          s.x += (dx / d) * push;
+          s.y += (dy / d) * push;
+        }
+      }
+    }
+  }
+
   function finishShift(won, reason) {
     state.running = false;
     ovTitle.textContent = won ? "Shift Complete!" : "Shift Failed";
@@ -443,6 +479,15 @@
         s.x += (dx / dist) * Math.min(speed, dist);
         s.y += (dy / dist) * Math.min(speed, dist);
       }
+    }
+
+    // Sprite collision detection & soft separation (staff vs staff, staff vs patients)
+    resolveSpriteCollisions();
+
+    // Level completion based on successful resource management (Stage 1 goal)
+    if (state.discharged >= 5 && state.reputation >= 60 && state.resources.meds > 0 && state.resources.supplies > 0) {
+      finishShift(true, "Stage 1 Complete! You discharged 5 patients while keeping Reputation ≥ 60% and supplies stocked.");
+      return;
     }
 
     // Update toasts
