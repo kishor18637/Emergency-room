@@ -124,6 +124,14 @@
       nextId: 1,
       selectedId: null,
       patients: [],
+      staff: [
+        { id: "doc1", role: "doctor", label: "DR", color: "#ffffff", accent: "#0284c7", homeStation: "bed1", x: 600, y: 80, tx: 600, ty: 80 },
+        { id: "doc2", role: "doctor", label: "DR", color: "#ffffff", accent: "#0284c7", homeStation: "bed2", x: 600, y: 230, tx: 600, ty: 230 },
+        { id: "nurse1", role: "nurse", label: "RN", color: "#14b8a6", accent: "#0f766e", homeStation: "triage1", x: 340, y: 95, tx: 340, ty: 95 },
+        { id: "nurse2", role: "nurse", label: "RN", color: "#14b8a6", accent: "#0f766e", homeStation: "reception", x: 140, y: 70, tx: 140, ty: 70 },
+        { id: "tech1", role: "tech", label: "TX", color: "#8b5cf6", accent: "#5b21b6", homeStation: "xray1", x: 340, y: 220, tx: 340, ty: 220 },
+        { id: "traumaDoc", role: "trauma", label: "ER", color: "#dc2626", accent: "#7f1d1d", homeStation: "trauma1", x: 330, y: 510, tx: 330, ty: 510 },
+      ],
       toasts: [],
     };
     overlay.classList.add("hidden");
@@ -351,6 +359,40 @@
       layoutPatients();
     }
 
+    // Update staff targets & smooth movement
+    for (const s of state.staff) {
+      let targetPatient = null;
+      if (s.role === "doctor") {
+        targetPatient = state.patients.find(p => p.stationId.startsWith("bed") && (s.id === "doc1" ? p.stationId === "bed1" : p.stationId !== "bed1"));
+      } else if (s.role === "nurse") {
+        targetPatient = state.patients.find(p => p.stationId === (s.id === "nurse1" ? "triage1" : "waiting"));
+      } else if (s.role === "tech") {
+        targetPatient = state.patients.find(p => p.stationId === "xray1" || p.stationId === "lab1");
+      } else if (s.role === "trauma") {
+        targetPatient = state.patients.find(p => p.stationId === "trauma1");
+      }
+
+      if (targetPatient) {
+        s.tx = targetPatient.x - 28;
+        s.ty = targetPatient.y - 6;
+      } else {
+        const home = getStation(s.homeStation);
+        if (home) {
+          s.tx = home.x + 36;
+          s.ty = home.y + home.h - 26;
+        }
+      }
+
+      const dx = s.tx - s.x;
+      const dy = s.ty - s.y;
+      const dist = Math.hypot(dx, dy);
+      const speed = 95 * scaled;
+      if (dist > 1) {
+        s.x += (dx / dist) * Math.min(speed, dist);
+        s.y += (dy / dist) * Math.min(speed, dist);
+      }
+    }
+
     // Update toasts
     state.toasts.forEach(t => {
       t.y -= scaled * 18;
@@ -537,6 +579,101 @@
     ctx.restore();
   }
 
+  function drawStaffSprite(s) {
+    ctx.save();
+    // Shadow
+    ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
+    ctx.beginPath(); ctx.ellipse(s.x, s.y + 15, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Shoulders / scrubs or coat
+    ctx.fillStyle = s.color;
+    ctx.strokeStyle = s.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(s.x - 12, s.y - 4, 24, 16, 7); ctx.fill(); ctx.stroke();
+
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(s.x, s.y - 10, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Role badge
+    ctx.fillStyle = s.role === "doctor" ? "#0284c7" : "#ffffff";
+    ctx.font = "bold 8px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(s.label, s.x, s.y + 4);
+    ctx.restore();
+  }
+
+  function drawPatientSprite(p, isSelected, pulse) {
+    const meta = LEVEL_META[p.level];
+    const urgentRing = p.codeBlue || p.stability < 30;
+    const gownColor = p.triaged ? meta.color : "#64748b";
+
+    // Shadow
+    ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 20, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Urgent pulse ring
+    if (urgentRing) {
+      ctx.strokeStyle = `rgba(220, 38, 38, ${0.4 + pulse * 0.6})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 26 + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Selection ring
+    if (isSelected) {
+      ctx.strokeStyle = "#0ea5e9";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 25, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Shoulders / hospital gown
+    ctx.fillStyle = gownColor;
+    ctx.beginPath();
+    ctx.roundRect(p.x - 16, p.y - 4, 32, 20, 9);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#fed7aa";
+    ctx.strokeStyle = "#7c2d12";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 10, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Acuity tag on gown
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.triaged ? `L${p.level}` : "?", p.x, p.y + 6);
+
+    // Stability mini-bar below
+    const bw = 38;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(p.x - bw / 2, p.y + 22, bw, 5);
+    ctx.fillStyle = p.stability > 55 ? "#22c55e" : p.stability > 30 ? "#eab308" : "#ef4444";
+    ctx.fillRect(p.x - bw / 2, p.y + 22, bw * (p.stability / 100), 5);
+
+    // Treatment progress ring
+    if (p.stepProgress > 0) {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.stepProgress);
+      ctx.stroke();
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
@@ -582,64 +719,15 @@
 
     if (!state) return;
 
+    // Draw staff sprites
+    for (const s of state.staff) {
+      drawStaffSprite(s);
+    }
+
     // Draw patients
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
     for (const p of state.patients) {
-      const meta = LEVEL_META[p.level];
-      const isSelected = p.id === state.selectedId;
-      const urgentRing = p.codeBlue || p.stability < 30;
-
-      // Shadow
-      ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 20, 20, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Urgent pulse ring
-      if (urgentRing) {
-        ctx.strokeStyle = `rgba(220, 38, 38, ${0.4 + pulse * 0.6})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 26 + pulse * 4, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Selection ring
-      if (isSelected) {
-        ctx.strokeStyle = "#0ea5e9";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 25, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Patient token
-      ctx.fillStyle = p.triaged ? meta.color : "#64748b";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(p.triaged ? `L${p.level}` : "?", p.x, p.y);
-
-      // Stability mini-bar below
-      const bw = 38;
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(p.x - bw / 2, p.y + 22, bw, 5);
-      ctx.fillStyle = p.stability > 55 ? "#22c55e" : p.stability > 30 ? "#eab308" : "#ef4444";
-      ctx.fillRect(p.x - bw / 2, p.y + 22, bw * (p.stability / 100), 5);
-
-      // Treatment progress ring
-      if (p.stepProgress > 0) {
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.stepProgress);
-        ctx.stroke();
-      }
+      drawPatientSprite(p, p.id === state.selectedId, pulse);
     }
 
     // Floating toasts
