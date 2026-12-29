@@ -266,6 +266,24 @@
       return;
     }
 
+    // Warn if a lower-priority patient takes a treatment space while a critical patient waits
+    if ((station.type === "bed" || station.type === "trauma") && patient.level >= 4) {
+      const waitingCrit = state.patients.find(p => (p.stationId === "waiting" || p.stationId === "ambulance") && p.level <= 2);
+      if (waitingCrit) {
+        addToast("⚠ Critical patient waiting!", station.x + station.w / 2, station.y + 18, "#dc2626");
+      }
+    }
+
+    // Check consumable resource availability for treatment stations
+    if (station.type === "bed" && state.resources.meds <= 0) {
+      addToast("No meds! Restock Pharmacy", station.x + station.w / 2, station.y + 30, "#ea580c");
+      return;
+    }
+    if ((station.type === "trauma" || station.type === "xray") && state.resources.supplies <= 0) {
+      addToast("No supplies! Restock Cabinet", station.x + station.w / 2, station.y + 30, "#0284c7");
+      return;
+    }
+
     patient.stationId = station.id;
     patient.stepProgress = 0;
     if (patient.codeBlue && station.type === "trauma") {
@@ -484,6 +502,11 @@
       return `<li class="${cls}">${STEP_LABELS[s]}</li>`;
     }).join("");
 
+    const nextStep = nextStepOf(p);
+    const openMatch = nextStep
+      ? STATIONS.find(s => s.type === nextStep && occupantsOf(s.id).length < s.capacity)
+      : null;
+
     inspectorBody.className = "";
     inspectorBody.innerHTML = `
       <div class="p-badge" style="background:${p.triaged ? meta.color : "#64748b"}">
@@ -504,10 +527,21 @@
       <div>Wait Time: <strong>${Math.floor(p.waitTime)}s</strong></div>
       <div style="margin-top:6px;"><strong>Treatment Plan:</strong></div>
       <ul class="step-list">${stepsHtml}</ul>
+      ${nextStep ? `<button id="btn-quick-assign" style="width:100%;margin-top:8px;" ${openMatch ? "" : "disabled"}>
+        ${openMatch ? `Assign → ${openMatch.label}` : `No open ${STEP_LABELS[nextStep]}`}
+      </button>` : ""}
       <div style="font-size:12px;color:#94a3b8;margin-top:6px;">
         Click a highlighted station to move this patient.
       </div>
     `;
+
+    const quickBtn = document.getElementById("btn-quick-assign");
+    if (quickBtn && openMatch) {
+      quickBtn.addEventListener("click", () => {
+        assignPatientToStation(p, openMatch);
+        updateHUD();
+      });
+    }
   }
 
   function drawStationFurniture(st) {
